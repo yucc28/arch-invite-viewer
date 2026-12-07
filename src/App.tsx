@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
-import { AdminModal } from "./components/AdminModal";
+import { AdminPortal } from "./components/AdminPortal";
 import { ControlPanel } from "./components/ControlPanel";
 import { InviteGate } from "./components/InviteGate";
 import { TopNavBar } from "./components/TopNavBar";
 import { Viewport2D } from "./components/Viewport2D";
 import { Viewport3D } from "./components/Viewport3D";
+import { base64ToFile } from "./services/bundleStorageService";
 import type {
   CameraRadarState,
   ClippingState,
@@ -35,15 +36,18 @@ const INITIAL_CLIPPING: ClippingState = {
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>("dark");
+  const [adminPortalOpen, setAdminPortalOpen] = useState(false);
   const [activeProject, setActiveProject] = useState<ProjectRecord | null>(null);
   const [remainingViews, setRemainingViews] = useState(0);
   const [telemetryDigest, setTelemetryDigest] = useState<string>("");
+  const [watermarkTimestamp, setWatermarkTimestamp] = useState(() =>
+    new Date().toISOString().slice(0, 16).replace("T", " ")
+  );
 
   const [layout, setLayout] = useState<ViewLayoutMode>("split-50");
   const [panelOpen, setPanelOpen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
   );
-  const [adminOpen, setAdminOpen] = useState(false);
 
   const [storey, setStorey] = useState<StoreyKey>("1F");
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>(INITIAL_LAYERS);
@@ -72,12 +76,10 @@ export default function App() {
   const [externalGlbFile, setExternalGlbFile] = useState<File | null>(null);
   const [external2DFile, setExternal2DFile] = useState<File | null>(null);
 
-  // Sync theme attribute on root document for crisp CSS variables
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", themeMode);
   }, [themeMode]);
 
-  // Keyboard shortcuts (Esc clears selection/measure, M toggles measure)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -90,14 +92,13 @@ export default function App() {
       if (e.key === "Escape") {
         setSelectedGuid(null);
         setMeasureMode(false);
-        setAdminOpen(false);
-      } else if (e.key.toLowerCase() === "m" && activeProject) {
+      } else if (e.key.toLowerCase() === "m" && activeProject && !adminPortalOpen) {
         setMeasureMode((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeProject]);
+  }, [activeProject, adminPortalOpen]);
 
   const handleUnlocked = (result: InviteValidationResult) => {
     if (!result.project) return;
@@ -111,6 +112,27 @@ export default function App() {
     setClipping(INITIAL_CLIPPING);
     setLayers(INITIAL_LAYERS);
     setStorey("1F");
+    setAdminPortalOpen(false);
+
+    // Hydrate decrypted 3D (.glb/.gltf) and 2D (.dxf/.svg) files if bundled
+    const assets = result.project.decryptedAssets;
+    if (assets?.glbBase64 && assets.glbFileName) {
+      setExternalGlbFile(
+        base64ToFile(assets.glbBase64, assets.glbFileName, "model/gltf-binary")
+      );
+    } else {
+      setExternalGlbFile(null);
+    }
+
+    if (assets?.plan2DText && assets.plan2DFileName) {
+      setExternal2DFile(
+        new File([assets.plan2DText], assets.plan2DFileName, {
+          type: assets.plan2DFormat === "svg" ? "image/svg+xml" : "text/plain",
+        })
+      );
+    } else {
+      setExternal2DFile(null);
+    }
   };
 
   const handleLogout = () => {
@@ -119,10 +141,8 @@ export default function App() {
     setMeasureMode(false);
     setExternalGlbFile(null);
     setExternal2DFile(null);
-    setAdminOpen(false);
   };
 
-  // Bidirectional Y-clipping <-> 1F/2F storey sync
   const handleChangeStorey = useCallback((nextStorey: StoreyKey) => {
     setStorey(nextStorey);
     setClipping((prev) => ({
@@ -178,19 +198,28 @@ export default function App() {
     return activeProject.elements.find((el) => el.guid === selectedGuid) ?? null;
   }, [activeProject, selectedGuid]);
 
-  const [watermarkTimestamp, setWatermarkTimestamp] = useState(() =>
-    new Date().toISOString().slice(0, 16).replace("T", " ")
-  );
+  const toggleTheme = () => {
+    setThemeMode((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      setCadDarkBg(next === "dark");
+      return next;
+    });
+  };
 
   return (
     <Theme theme={neutralTheme} mode={themeMode}>
       <div className="obsidian-app" data-theme={themeMode}>
-        {!activeProject ? (
+        {adminPortalOpen ? (
+          <AdminPortal
+            themeMode={themeMode}
+            onToggleTheme={toggleTheme}
+            onBackToViewer={() => setAdminPortalOpen(false)}
+          />
+        ) : !activeProject ? (
           <InviteGate
             themeMode={themeMode}
-            onToggleTheme={() =>
-              setThemeMode((prev) => (prev === "dark" ? "light" : "dark"))
-            }
+            onToggleTheme={toggleTheme}
+            onOpenAdminPortal={() => setAdminPortalOpen(true)}
             onUnlocked={handleUnlocked}
           />
         ) : (
@@ -203,15 +232,9 @@ export default function App() {
               themeMode={themeMode}
               panelOpen={panelOpen}
               onChangeLayout={setLayout}
-              onToggleTheme={() => {
-                setThemeMode((prev) => {
-                  const next = prev === "dark" ? "light" : "dark";
-                  setCadDarkBg(next === "dark");
-                  return next;
-                });
-              }}
+              onToggleTheme={toggleTheme}
               onTogglePanel={() => setPanelOpen((prev) => !prev)}
-              onOpenAdmin={() => setAdminOpen(true)}
+              onOpenAdmin={() => setAdminPortalOpen(true)}
               onLogout={handleLogout}
             />
 
@@ -291,8 +314,6 @@ export default function App() {
                 {watermarkTimestamp}
               </div>
             </main>
-
-            <AdminModal open={adminOpen} onClose={() => setAdminOpen(false)} />
           </div>
         )}
       </div>

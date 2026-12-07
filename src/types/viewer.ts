@@ -31,6 +31,15 @@ export interface BimElementRecord {
   shape2d?: "rect" | "circle" | "stair";
 }
 
+export interface DecryptedAssetPayload {
+  glbBase64?: string;
+  glbFileName?: string;
+  plan2DText?: string;
+  plan2DFormat?: "dxf" | "svg";
+  plan2DFileName?: string;
+  elements?: BimElementRecord[];
+}
+
 export interface ProjectRecord {
   id: string;
   code: string;
@@ -43,27 +52,60 @@ export interface ProjectRecord {
   usedViews: number;
   revoked: boolean;
   encryptedBundleUrl?: string;
+  bundleId?: string;
+  chunkCount?: number;
+  fileName3D?: string;
+  fileName2D?: string;
   elements: BimElementRecord[];
+  decryptedAssets?: DecryptedAssetPayload;
 }
 
 export interface InviteRecord {
-  code: string;
+  code?: string;
   codeHash: string;
   projectId: string;
   title: string;
   mode: ProjectMode;
   defaultLayout: ViewLayoutMode;
-  expiresAt: string;
+  expiresAt: string | { toDate: () => Date };
   maxViews: number;
   usedViews: number;
   revoked: boolean;
   bundleKeyB64?: string;
   encryptedBundleUrl?: string;
+  bundleId?: string;
+  chunkCount?: number;
+  fileName3D?: string;
+  fileName2D?: string;
+  createdAt?: string;
+}
+
+export interface CloudInviteSummary {
+  codeHash: string;
+  displayCode: string;
+  projectId: string;
+  title: string;
+  mode: ProjectMode;
+  defaultLayout: ViewLayoutMode;
+  expiresAtIso: string;
+  maxViews: number;
+  usedViews: number;
+  revoked: boolean;
+  bundleId?: string;
+  chunkCount?: number;
+  fileName3D?: string;
+  fileName2D?: string;
 }
 
 export interface InviteValidationResult {
   ok: boolean;
-  reason?: "invalid" | "expired" | "limit" | "revoked" | "crypto-unavailable" | "error";
+  reason?:
+    | "invalid"
+    | "expired"
+    | "limit"
+    | "revoked"
+    | "crypto-unavailable"
+    | "error";
   message: string;
   project?: ProjectRecord;
   remainingViews?: number;

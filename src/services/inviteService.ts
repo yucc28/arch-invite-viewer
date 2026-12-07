@@ -4,12 +4,14 @@ import { resolveSyncRuntime } from "../config/firebase";
 import { DEMO_BIM_ELEMENTS, DEMO_PROJECTS } from "../data/demoProjects";
 import { SITE_COPY } from "../data/siteCopy";
 import type {
+  DecryptedAssetPayload,
   InviteRecord,
   InviteValidationResult,
   ProjectMode,
   ProjectRecord,
   ViewLayoutMode,
 } from "../types/viewer";
+import { downloadAndDecryptBundleChunks } from "./bundleStorageService";
 import {
   CryptoEnvironmentError,
   decryptJsonBundle,
@@ -24,6 +26,18 @@ function toDefaultLayout(mode: ProjectMode): ViewLayoutMode {
   if (mode === "3d") return "3d";
   if (mode === "2d") return "2d";
   return "split-50";
+}
+
+function parseExpiresMs(expiresAt: InviteRecord["expiresAt"]): {
+  ms: number;
+  iso: string;
+} {
+  if (expiresAt && typeof expiresAt === "object" && "toDate" in expiresAt) {
+    const dt = expiresAt.toDate();
+    return { ms: dt.getTime(), iso: dt.toISOString() };
+  }
+  const iso = String(expiresAt || "");
+  return { ms: Date.parse(iso), iso };
 }
 
 function buildInitialLocalProjects(): ProjectRecord[] {
@@ -71,6 +85,9 @@ export function createLocalInvite(input: {
   mode: ProjectMode;
   maxViews: number;
   expiresAt: string;
+  fileName3D?: string;
+  fileName2D?: string;
+  decryptedAssets?: DecryptedAssetPayload;
 }): ProjectRecord[] {
   const normalized = input.code.trim().toUpperCase();
   const projects = loadLocalProjects().filter((p) => p.code !== normalized);
@@ -85,7 +102,10 @@ export function createLocalInvite(input: {
     maxViews: Math.max(1, input.maxViews),
     usedViews: 0,
     revoked: false,
-    elements: DEMO_BIM_ELEMENTS,
+    fileName3D: input.fileName3D,
+    fileName2D: input.fileName2D,
+    elements: input.decryptedAssets?.elements ?? DEMO_BIM_ELEMENTS,
+    decryptedAssets: input.decryptedAssets,
   };
   const updated = [newProject, ...projects];
   saveLocalProjects(updated);
@@ -219,8 +239,6 @@ async function unlockViaLocalFallback(
   projects[idx] = updatedProject;
   saveLocalProjects(projects);
 
-  // Step 3: Perform real browser Web Crypto AES-256-GCM encryption & decryption
-  // so local fallback validates the exact same cryptographic path as production.
   onStep?.(2);
   await delay(240);
 
@@ -268,12 +286,11 @@ async function unlockViaFirebase(
       throw new Error(`邀請碼「${code}」無效、已過期或已被停用。`);
     }
     const data = snap.data() as InviteRecord;
-    const now = Date.now();
-    const expiresMs = Date.parse(data.expiresAt);
+    const { ms: expiresMs, iso: expiresIso } = parseExpiresMs(data.expiresAt);
     if (data.revoked) {
       throw new Error(`邀請碼「${code}」已被停用。`);
     }
-    if (!Number.isNaN(expiresMs) && now >= expiresMs) {
+    if (!Number.isNaN(expiresMs) && Date.now() >= expiresMs) {
       throw new Error(`邀請碼「${code}」已過期失效。`);
     }
     if (data.usedViews >= data.maxViews) {
@@ -282,21 +299,35 @@ async function unlockViaFirebase(
 
     const nextUsed = data.usedViews + 1;
     tx.update(inviteRef, { usedViews: nextUsed });
-    return { ...data, usedViews: nextUsed };
+    return { ...data, expiresIso, usedViews: nextUsed };
   });
 
   onStep?.(2);
 
   let elements = DEMO_BIM_ELEMENTS;
-  if (unlocked.encryptedBundleUrl && unlocked.bundleKeyB64) {
+  let decryptedAssets: DecryptedAssetPayload | undefined;
+
+  if (unlocked.bundleId && unlocked.chunkCount && unlocked.bundleKeyB64) {
+    decryptedAssets = await downloadAndDecryptBundleChunks(
+      db,
+      unlocked.bundleId,
+      unlocked.chunkCount,
+      unlocked.bundleKeyB64
+    );
+    if (Array.isArray(decryptedAssets.elements) && decryptedAssets.elements.length > 0) {
+      elements = decryptedAssets.elements;
+    }
+  } else if (unlocked.encryptedBundleUrl && unlocked.bundleKeyB64) {
     const response = await fetch(unlocked.encryptedBundleUrl);
     if (!response.ok) {
       throw new Error(`無法下載加密圖包（HTTP ${response.status}）。`);
     }
     const buf = new Uint8Array(await response.arrayBuffer());
-    const bundle = await decryptJsonBundle<{
-      elements?: ProjectRecord["elements"];
-    }>(buf, unlocked.bundleKeyB64);
+    const bundle = await decryptJsonBundle<DecryptedAssetPayload>(
+      buf,
+      unlocked.bundleKeyB64
+    );
+    decryptedAssets = bundle;
     if (Array.isArray(bundle.elements) && bundle.elements.length > 0) {
       elements = bundle.elements;
     }
@@ -309,12 +340,17 @@ async function unlockViaFirebase(
     subtitle: "Firebase Spark 雲端驗證＋AES-256-GCM 解密圖資",
     mode: unlocked.mode,
     defaultLayout: unlocked.defaultLayout ?? toDefaultLayout(unlocked.mode),
-    expiresAt: unlocked.expiresAt,
+    expiresAt: unlocked.expiresIso,
     maxViews: unlocked.maxViews,
     usedViews: unlocked.usedViews,
     revoked: false,
     encryptedBundleUrl: unlocked.encryptedBundleUrl,
+    bundleId: unlocked.bundleId,
+    chunkCount: unlocked.chunkCount,
+    fileName3D: unlocked.fileName3D,
+    fileName2D: unlocked.fileName2D,
     elements,
+    decryptedAssets,
   };
 
   return {

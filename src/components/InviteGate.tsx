@@ -16,12 +16,14 @@ import type { InviteValidationResult, ThemeMode } from "../types/viewer";
 interface InviteGateProps {
   themeMode: ThemeMode;
   onToggleTheme: () => void;
+  onOpenAdminPortal: () => void;
   onUnlocked: (result: InviteValidationResult) => void;
 }
 
 export function InviteGate({
   themeMode,
   onToggleTheme,
+  onOpenAdminPortal,
   onUnlocked,
 }: InviteGateProps) {
   const [code, setCode] = useState("");
@@ -60,6 +62,12 @@ export function InviteGate({
         <Badge
           label={firebaseEnabled ? "Firebase Spark 雲端模式" : "本機降級示範模式"}
           variant={firebaseEnabled ? "success" : "info"}
+        />
+        <Button
+          label="管理者上傳端"
+          variant="secondary"
+          size="sm"
+          onClick={onOpenAdminPortal}
         />
         <Button
           label={themeMode === "dark" ? "切換亮色" : "切換深色"}

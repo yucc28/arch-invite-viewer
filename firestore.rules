@@ -2,12 +2,16 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Route 1: Invite codes keyed by SHA-256(code).
-    // - No collection listing (blocks brute-force enumeration).
-    // - Single-doc get is strictly gated so expired, revoked, or exhausted codes cannot read bundleKeyB64.
-    // - Update may only increment usedViews by exactly 1 while valid.
-    // - Create and delete are disabled for anonymous clients (admin writes via local CLI / Firebase Console).
+    // Only manually provisioned Firebase Auth Email/Password admin accounts can manage invites & upload bundles.
+    // Public sign-up is never exposed in the client app.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
     match /invites/{codeHash} {
+      allow read, write: if isAdmin();
+
       allow list: if false;
 
       allow get: if resource.data.revoked == false
@@ -21,6 +25,13 @@ service cloud.firestore {
         && request.resource.data.usedViews == resource.data.usedViews + 1;
 
       allow create, delete: if false;
+    }
+
+    // AES-256-GCM ciphertext chunks only (useless without the 256-bit key in invites/{codeHash}).
+    match /bundles/{bundleId}/chunks/{chunkIndex} {
+      allow read, write: if isAdmin();
+      allow list: if false;
+      allow get: if true;
     }
   }
 }

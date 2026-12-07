@@ -956,3 +956,186 @@ body,
     max-height: 46vh;
   }
 }
+
+/* ==================== Integrated Admin Upload Portal ==================== */
+
+.portal-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  background: var(--obs-bg);
+}
+
+.portal-main {
+  flex: 1;
+  padding: 1.5rem 1.25rem 3rem;
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.portal-login-card {
+  max-width: 460px;
+  margin: 4rem auto 0;
+  padding: 1.75rem;
+  border-radius: 14px;
+  border: 1px solid var(--obs-border);
+  background: var(--obs-surface);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.portal-heading {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--obs-text);
+}
+
+.portal-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--obs-text-muted);
+}
+
+.portal-login-form,
+.portal-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.portal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.portal-card {
+  padding: 1.2rem;
+  border-radius: 12px;
+  border: 1px solid var(--obs-border);
+  background: var(--obs-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.portal-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--obs-border);
+}
+
+.portal-card-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--obs-text);
+}
+
+.inline-code-input {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.inline-code-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dropzone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.6rem;
+}
+
+.portal-dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem 0.75rem;
+  border-radius: 9px;
+  border: 1px dashed var(--obs-border-strong);
+  background: var(--obs-btn-bg);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.portal-dropzone:hover {
+  background: var(--obs-btn-hover);
+  border-color: var(--obs-cyan);
+}
+
+.dropzone-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--obs-gold-text);
+}
+
+.dropzone-file {
+  font-size: 0.74rem;
+  color: var(--obs-text-muted);
+  word-break: break-all;
+}
+
+.upload-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.upload-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--obs-btn-bg);
+  overflow: hidden;
+  border: 1px solid var(--obs-border);
+}
+
+.upload-progress-fill {
+  height: 100%;
+  background: var(--obs-cyan);
+  transition: width 180ms ease;
+}
+
+.issued-success-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--obs-cyan);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--obs-text);
+  font-size: 0.84rem;
+}
+
+.table-sub {
+  font-size: 0.73rem;
+  color: var(--obs-text-muted);
+  margin-top: 0.12rem;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+@media (max-width: 980px) {
+  .portal-grid {
+    grid-template-columns: 1fr;
+  }
+}
