@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Route 1: Invite codes keyed by SHA-256(code).
+    // - No collection listing (blocks brute-force enumeration).
+    // - Single-doc get is strictly gated so expired, revoked, or exhausted codes cannot read bundleKeyB64.
+    // - Update may only increment usedViews by exactly 1 while valid.
+    // - Create and delete are disabled for anonymous clients (admin writes via local CLI / Firebase Console).
+    match /invites/{codeHash} {
+      allow list: if false;
+
+      allow get: if resource.data.revoked == false
+        && resource.data.usedViews < resource.data.maxViews
+        && request.time < resource.data.expiresAt;
+
+      allow update: if resource.data.revoked == false
+        && resource.data.usedViews < resource.data.maxViews
+        && request.time < resource.data.expiresAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedViews'])
+        && request.resource.data.usedViews == resource.data.usedViews + 1;
+
+      allow create, delete: if false;
+    }
+  }
+}
