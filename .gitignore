@@ -1,0 +1,23 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Local secrets & Firebase config (NEVER commit)
+.env
+.env.*
+!.env.example
+src/config/firebase-config.ts
+src/config/firebase-config.js
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local encrypted pack outputs (never commit keys)
+.local-pack-out/
+*.invite-record.json
+
